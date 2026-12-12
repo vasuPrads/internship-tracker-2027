@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Internship Tracker · Summer 2027</title>
+<style>
+:root{--bg:#0f1220;--card:#181c30;--line:#272c47;--tx:#e8eaf6;--mut:#8b91b5;--ac:#7c8cff;--ok:#38d39f;--warn:#ffb454}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:24px 20px 8px;max-width:1200px;margin:auto}
+h1{margin:0 0 4px;font-size:26px}
+.sub{color:var(--mut);font-size:13px}
+.wrap{max-width:1200px;margin:auto;padding:0 20px 60px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:110px}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--mut);font-size:12px}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:16px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ok));transition:width .3s}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab,.btn,select,input[type=search]{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit}
+.tab,.btn{cursor:pointer}
+.tab.on{background:var(--ac);border-color:var(--ac);color:#0b0d1a;font-weight:600}
+.btn:hover{border-color:var(--ac)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+input[type=search]{flex:1;min-width:200px}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:13px;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);cursor:pointer;user-select:none;white-space:nowrap;background:#141830;position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+tr.done{opacity:.5}
+tr.done td.pos{text-decoration:line-through}
+td.ck{width:44px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok);cursor:pointer}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:#232850;color:var(--ac)}
+.pill.f{background:#3a2a10;color:var(--warn)}
+.age{white-space:nowrap;color:var(--mut)}
+.age.new{color:var(--ok);font-weight:600}
+a{color:var(--ac);text-decoration:none}a:hover{text-decoration:underline}
+.go{background:var(--ac);color:#0b0d1a;padding:5px 12px;border-radius:8px;font-weight:600;font-size:13px;display:inline-block}
+.go:hover{text-decoration:none;filter:brightness(1.1)}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+.note{color:var(--mut);font-size:12px;margin-top:20px}
+@media(max-width:760px){th:nth-child(5),td.loc,th:nth-child(6),td.sal{display:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>🎯 Internship Tracker <span class="sub">· Summer 2027 · posted in the last 32 days</span></h1>
+<div class="sub" id="upd"></div>
+</header>
+<div class="wrap">
+<div class="stats">
+ <div class="stat"><b id="sTotal">0</b><span>Total jobs</span></div>
+ <div class="stat"><b id="sApplied" style="color:var(--ok)">0</b><span>Applied</span></div>
+ <div class="stat"><b id="sLeft">0</b><span>Left to apply</span></div>
+ <div class="stat"><b id="sCo">0</b><span>Companies</span></div>
+</div>
+<div class="bar"><i id="prog"></i></div>
+
+<div class="tabs">
+ <button class="tab on" data-v="jobs">Jobs</button>
+ <button class="tab" data-v="cos">Companies</button>
+</div>
+
+<div class="tools">
+ <input type="search" id="q" placeholder="Search company, role, location…">
+ <select id="cat"><option value="">All categories</option><option>FAANG+</option><option>Other</option></select>
+ <select id="age"><option value="">Any age</option><option value="3">≤ 3 days</option><option value="7">≤ 7 days</option><option value="14">≤ 14 days</option><option value="21">≤ 21 days</option></select>
+ <select id="st"><option value="">All status</option><option value="todo">Not applied</option><option value="done">Applied</option></select>
+ <button class="btn" id="exp">Export progress</button>
+ <button class="btn" id="imp">Import</button>
+ <button class="btn" id="rst">Reset</button>
+ <input type="file" id="file" accept=".json" hidden>
+</div>
+
+<div id="jobsView"></div>
+<div id="cosView" hidden></div>
+<p class="note">Your ticks are saved in this browser (localStorage), so they survive refreshes and work offline. They don't sync between devices — use Export / Import to move them.</p>
+</div>
+
+<script src="data.js"></script>
+<script>
+const KEY='internship-tracker-applied-v1';
+const J=window.JOBS;
+let applied=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
+let sortKey='age',sortDir=1,view='jobs';
+const $=id=>document.getElementById(id);
+const save=()=>localStorage.setItem(KEY,JSON.stringify([...applied]));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('upd').textContent='Snapshot taken '+window.JOBS_UPDATED+' · ages shown are as of that date';
+
+function stats(){
+  const done=J.filter(j=>applied.has(j.id)).length;
+  $('sTotal').textContent=J.length;$('sApplied').textContent=done;$('sLeft').textContent=J.length-done;
+  $('sCo').textContent=new Set(J.map(j=>j.company)).size;
+  $('prog').style.width=(100*done/J.length)+'%';
+}
+function filtered(){
+  const q=$('q').value.toLowerCase().trim(),c=$('cat').value,a=+$('age').value||99,s=$('st').value;
+  return J.filter(j=>{
+    if(c&&j.cat!==c)return false;
+    if(j.age>a)return false;
+    const d=applied.has(j.id);
+    if(s==='todo'&&d)return false;
+    if(s==='done'&&!d)return false;
+    if(q&&!(j.company+' '+j.position+' '+j.location).toLowerCase().includes(q))return false;
+    return true;
+  });
+}
+function renderJobs(){
+  const rows=filtered().sort((x,y)=>{
+    const a=x[sortKey],b=y[sortKey];
+    const r=typeof a==='number'?a-b:String(a).localeCompare(String(b));
+    return (r||x.age-y.age)*sortDir;
+  });
+  const arrow=k=>sortKey===k?(sortDir>0?' ▲':' ▼'):'';
+  let h=`<table><thead><tr><th></th><th data-k="company">Company${arrow('company')}</th><th data-k="position">Position${arrow('position')}</th><th data-k="location">Location${arrow('location')}</th><th data-k="cat">Type${arrow('cat')}</th><th data-k="salary">Salary${arrow('salary')}</th><th data-k="age">Age${arrow('age')}</th><th>Apply</th></tr></thead><tbody>`;
+  for(const j of rows){
+    const d=applied.has(j.id);
+    h+=`<tr class="${d?'done':''}"><td class="ck"><input type="checkbox" data-id="${j.id}" ${d?'checked':''} title="Mark as applied"></td>
+<td><b>${esc(j.company)}</b></td><td class="pos">${esc(j.position)}</td><td class="loc">${esc(j.location)}</td>
+<td><span class="pill ${j.cat==='FAANG+'?'f':''}">${esc(j.cat)}</span></td><td class="sal">${esc(j.salary)}</td>
+<td class="age ${j.age<=3?'new':''}">${j.age}d</td><td><a class="go" href="${esc(j.link)}" target="_blank" rel="noopener">Apply ↗</a></td></tr>`;
+  }
+  h+='</tbody></table>';
+  if(!rows.length)h='<div class="empty">No jobs match your filters.</div>';
+  $('jobsView').innerHTML=h+`<div class="sub" style="margin-top:8px">${rows.length} shown</div>`;
+}
+function renderCos(){
+  const m={};
+  for(const j of filtered()){(m[j.company]??={n:0,d:0,min:99,jobs:[]});const o=m[j.company];o.n++;o.jobs.push(j);if(applied.has(j.id))o.d++;o.min=Math.min(o.min,j.age)}
+  const list=Object.entries(m).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0]));
+  let h='<table><thead><tr><th>Company</th><th>Openings</th><th>Applied</th><th>Newest</th><th>Roles</th></tr></thead><tbody>';
+  for(const [k,o] of list){
+    h+=`<tr class="${o.d===o.n?'done':''}"><td><b>${esc(k)}</b></td><td>${o.n}</td><td>${o.d}/${o.n}</td><td class="age">${o.min}d</td><td>${o.jobs.map(j=>`<a href="${esc(j.link)}" target="_blank" rel="noopener">${esc(j.position)}</a>`).join('<br>')}</td></tr>`;
+  }
+  $('cosView').innerHTML=h+`</tbody></table><div class="sub" style="margin-top:8px">${list.length} companies</div>`;
+}
+function render(){stats();view==='jobs'?renderJobs():renderCos()}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  view=t.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  $('jobsView').hidden=view!=='jobs';$('cosView').hidden=view!=='cos';render();
+});
+['q','cat','age','st'].forEach(i=>$(i).addEventListener('input',render));
+$('jobsView').addEventListener('change',e=>{
+  const id=e.target.dataset.id;if(!id)return;
+  e.target.checked?applied.add(id):applied.delete(id);save();
+  if($('st').value)render();else{e.target.closest('tr').classList.toggle('done',e.target.checked);stats()}
+});
+$('jobsView').addEventListener('click',e=>{
+  const k=e.target.closest('th')?.dataset.k;if(!k)return;
+  if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1}render();
+});
+$('exp').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify([...applied])],{type:'application/json'}));
+  a.download='applied-jobs.json';a.click();
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  try{const arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr))throw 0;
+    applied=new Set([...applied,...arr]);save();render()}catch{alert('Not a valid progress file.')}
+  e.target.value='';
+};
+$('rst').onclick=()=>{if(confirm('Clear all applied ticks?')){applied.clear();save();render()}};
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
