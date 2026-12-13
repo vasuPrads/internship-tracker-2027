@@ -41,6 +41,15 @@ th.c{text-align:center;cursor:default;width:64px}
 td.ck{text-align:center}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:#232850;color:var(--ac)}
 .pill.f{background:#3a2a10;color:var(--warn)}
+.pill.e{background:#12303a;color:#5fd6f0}
+.pill.o{background:#2a2a33;color:var(--mut)}
+.pill.g{background:#3a1a22;color:#ff7b8f;margin-left:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font:inherit;cursor:pointer}
+.chip i{font-style:normal;color:var(--mut);font-size:12px;margin-left:4px}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#0b0d1a;font-weight:600}
+.chip.on i{color:#0b0d1a}
+.chip[data-f=faang].on{background:var(--warn);border-color:var(--warn)}
 .age{white-space:nowrap;color:var(--mut)}
 .age.new{color:var(--ok);font-weight:600}
 a{color:var(--ac);text-decoration:none}a:hover{text-decoration:underline}
@@ -53,7 +62,7 @@ a{color:var(--ac);text-decoration:none}a:hover{text-decoration:underline}
 </head>
 <body>
 <header>
-<h1>🎯 Internship Tracker <span class="sub">· Summer 2027 · posted in the last 32 days</span></h1>
+<h1>🎯 Internship Tracker <span class="sub">· Summer 2027 · all listed roles</span></h1>
 <div class="sub" id="upd"></div>
 </header>
 <div class="wrap">
@@ -71,10 +80,16 @@ a{color:var(--ac);text-decoration:none}a:hover{text-decoration:underline}
  <button class="tab" data-v="cos">Companies</button>
 </div>
 
+<div class="chips" id="chips">
+ <button class="chip" data-f="faang">FAANG+ <i></i></button>
+ <button class="chip" data-f="swe">SWE/SDE <i></i></button>
+ <button class="chip" data-f="emb">Embedded <i></i></button>
+ <button class="chip" data-f="oth">Other roles <i></i></button>
+ <span class="sub" id="chipHelp">Pick any: roles combine (OR); FAANG+ narrows them.</span>
+</div>
 <div class="tools">
  <input type="search" id="q" placeholder="Search company, role, location…">
- <select id="cat"><option value="">All categories</option><option>FAANG+</option><option>Other</option></select>
- <select id="age"><option value="">Any age</option><option value="3">≤ 3 days</option><option value="7">≤ 7 days</option><option value="14">≤ 14 days</option><option value="21">≤ 21 days</option></select>
+  <select id="age"><option value="">Any age</option><option value="3">≤ 3 days</option><option value="7">≤ 7 days</option><option value="14">≤ 14 days</option><option value="21">≤ 21 days</option><option value="32">≤ 32 days</option><option value="60">≤ 60 days</option><option value="90">≤ 90 days</option></select>
  <select id="st"><option value="">All status</option><option value="todo">Not applied</option><option value="done">Applied</option><option value="rev">In review</option></select>
  <button class="btn" id="exp">Export progress</button>
  <button class="btn" id="imp">Import</button>
@@ -93,6 +108,8 @@ const KEY='internship-tracker-applied-v1',RKEY='internship-tracker-review-v1';
 const J=window.JOBS;
 let applied=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
 let review=new Set(JSON.parse(localStorage.getItem(RKEY)||'[]'));
+const flt={faang:false,swe:false,emb:false,oth:false};
+let roles=[];
 let sortKey='age',sortDir=1,view='jobs';
 const $=id=>document.getElementById(id);
 const save=()=>{localStorage.setItem(KEY,JSON.stringify([...applied]));localStorage.setItem(RKEY,JSON.stringify([...review]))};
@@ -105,10 +122,18 @@ function stats(){
   $('sCo').textContent=new Set(J.map(j=>j.company)).size;
   $('prog').style.width=(100*done/J.length)+'%';
 }
+const RN={swe:'SWE/SDE',emb:'Embedded',oth:'Other'};
+function chipCounts(){
+  const n={faang:0,swe:0,emb:0,oth:0};
+  for(const j of J){if(j.faang)n.faang++;n[j.role]++}
+  document.querySelectorAll('.chip').forEach(c=>c.querySelector('i').textContent=n[c.dataset.f]);
+}
 function filtered(){
-  const q=$('q').value.toLowerCase().trim(),c=$('cat').value,a=+$('age').value||99,s=$('st').value;
+  roles=['swe','emb','oth'].filter(k=>flt[k]);
+  const q=$('q').value.toLowerCase().trim(),a=+$('age').value||999,s=$('st').value;
   return J.filter(j=>{
-    if(c&&j.cat!==c)return false;
+    if(flt.faang&&!j.faang)return false;
+    if(roles.length&&!roles.includes(j.role))return false;
     if(j.age>a)return false;
     const d=applied.has(j.id);
     if(s==='todo'&&d)return false;
@@ -125,12 +150,12 @@ function renderJobs(){
     return (r||x.age-y.age)*sortDir;
   });
   const arrow=k=>sortKey===k?(sortDir>0?' ▲':' ▼'):'';
-  let h=`<table><thead><tr><th class="c" title="In review">Review</th><th class="c" title="Applied">Applied</th><th data-k="company">Company${arrow('company')}</th><th data-k="position">Position${arrow('position')}</th><th data-k="location">Location${arrow('location')}</th><th data-k="cat">Type${arrow('cat')}</th><th data-k="salary">Salary${arrow('salary')}</th><th data-k="age">Age${arrow('age')}</th><th>Apply</th></tr></thead><tbody>`;
+  let h=`<table><thead><tr><th class="c" title="In review">Review</th><th class="c" title="Applied">Applied</th><th data-k="company">Company${arrow('company')}</th><th data-k="position">Position${arrow('position')}</th><th data-k="location">Location${arrow('location')}</th><th data-k="role">Role${arrow('role')}</th><th data-k="salary">Salary${arrow('salary')}</th><th data-k="age">Age${arrow('age')}</th><th>Apply</th></tr></thead><tbody>`;
   for(const j of rows){
     const d=applied.has(j.id),r=review.has(j.id);
     h+=`<tr class="${d?'done':''} ${r?'rev':''}"><td class="ck"><input type="checkbox" class="rv" data-t="r" data-id="${j.id}" ${r?'checked':''} title="Mark as in review"></td><td class="ck"><input type="checkbox" data-t="a" data-id="${j.id}" ${d?'checked':''} title="Mark as applied"></td>
-<td><b>${esc(j.company)}</b></td><td class="pos">${esc(j.position)}</td><td class="loc">${esc(j.location)}</td>
-<td><span class="pill ${j.cat==='FAANG+'?'f':''}">${esc(j.cat)}</span></td><td class="sal">${esc(j.salary)}</td>
+<td><b>${esc(j.company)}</b>${j.gone?'<span class="pill g" title="Not on the latest list; it may have closed">off list</span>':''}</td><td class="pos">${esc(j.position)}</td><td class="loc">${esc(j.location)}</td>
+<td><span class="pill ${j.role==='emb'?'e':j.role==='oth'?'o':''}">${RN[j.role]}</span>${j.faang?' <span class="pill f">FAANG+</span>':''}</td><td class="sal">${esc(j.salary)}</td>
 <td class="age ${j.age<=3?'new':''}">${j.age}d</td><td><a class="go" href="${esc(j.link)}" target="_blank" rel="noopener">Apply ↗</a></td></tr>`;
   }
   h+='</tbody></table>';
@@ -152,7 +177,9 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   view=t.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
   $('jobsView').hidden=view!=='jobs';$('cosView').hidden=view!=='cos';render();
 });
-['q','cat','age','st'].forEach(i=>$(i).addEventListener('input',render));
+['q','age','st'].forEach(i=>$(i).addEventListener('input',render));
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;flt[c.dataset.f]=!flt[c.dataset.f];c.classList.toggle('on',flt[c.dataset.f]);render()});
+chipCounts();
 $('jobsView').addEventListener('change',e=>{
   const id=e.target.dataset.id;if(!id)return;
   const set=e.target.dataset.t==='r'?review:applied;

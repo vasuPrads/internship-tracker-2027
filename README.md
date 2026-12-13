@@ -1,8 +1,11 @@
 # Internship Tracker – Summer 2027
 
-A checklist site for SWE internships posted in the last 32 days (snapshot 2026-12-12, 344 jobs, 195 companies).
-Tick a job once you've applied — progress is stored in your browser (localStorage) and the site works offline via a service worker.
+Checklist site for 2027 SWE internships (snapshot 2026-12-13: 785 jobs, 392 companies).
+Mark each job **In review** or **Applied**; ticks are stored in your browser (localStorage) and the site works offline via a service worker.
+
+Filters: **FAANG+**, **SWE/SDE**, **Embedded** (+ Other roles). A title containing "embedded" or "firmware" is classed as Embedded even if it also says software engineer.
 
 - `index.html` – the app
 - `data.js` – job data
-- `COMPANIES.md` – list of companies with opening counts
+- `jobs.csv` – same data as a spreadsheet
+- `COMPANIES.md` – companies with opening counts
